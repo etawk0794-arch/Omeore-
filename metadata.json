@@ -1,0 +1,6 @@
+{
+  "name": "Omega-Core",
+  "description": "Self-evolving neural core powered by Groq and Android Keystore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

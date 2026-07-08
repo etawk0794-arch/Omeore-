@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<title>Omega-Core Engine</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<script src="Kernel.js"></script>
+<script src="BackgroundWorker.js"></script>
+<style>
+:root{
+  --bg:linear-gradient(-45deg,#020024,#090979,#001830,#1a002e);
+  --panel:rgba(12,14,26,.95);--blur:blur(20px);
+  --ink:#a3e6ff;--ink-dim:#cce8ff;--muted:#708090;
+  --danger:#ff5555;--ok:#2ecc8a;--warn:#f0a030;--info:#4a9fff;--transcendent:#cc88ff;
+  --glow:rgba(163,230,255,.45);--border:rgba(163,230,255,.15);
+  --font:'Segoe UI',system-ui,sans-serif;--mono:'Consolas','Courier New',monospace;
+  --rad:13px;--rad-sm:8px;
+}
+@keyframes bg-anim{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 5px var(--glow)}50%{box-shadow:0 0 20px var(--glow)}}
+@keyframes pulse-danger{0%,100%{box-shadow:0 0 6px rgba(255,85,85,.5)}50%{box-shadow:0 0 22px rgba(255,85,85,.85)}}
+@keyframes rec-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.15);opacity:.7}}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{color:var(--ink);font-family:var(--font);background:#01020c;background-image:var(--bg);background-size:400% 400%;animation:bg-anim 20s ease infinite;font-size:14px}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+.topbar{flex-shrink:0;background:rgba(5,7,16,.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:10px}
+.tb-logo{font-size:16px;font-weight:700;color:#fff;text-shadow:0 0 12px var(--glow)}
+.tb-badge{background:rgba(163,230,255,.1);border:1px solid var(--border);color:var(--ink);padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700}
+.conn-status{margin-inline-start:auto;display:flex;align-items:center;gap:5px;font-size:11px;padding:4px 10px;border-radius:20px;font-weight:600}
+.conn-ok{background:rgba(46,204,138,.1);color:var(--ok);border:1px solid rgba(46,204,138,.25)}
+.conn-err{background:rgba(255,85,85,.1);color:var(--danger);border:1px solid rgba(255,85,85,.25)}
+
+.content{flex:1;overflow-y:auto;padding:16px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+
+.card{background:var(--panel);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border);border-radius:var(--rad);padding:16px;box-shadow:0 5px 24px rgba(0,0,0,.55);margin-bottom:14px;animation:fadeUp .35s ease}
+.card-hd{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:13px}
+.card-hd h3{font-size:14px;color:var(--ink-dim);display:flex;align-items:center;gap:7px}
+
+/* ═══════ TELEMETRY (Light & Battery only) ═══════ */
+.telemetry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.telem-item{background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:var(--rad-sm);padding:12px;text-align:center}
+.telem-icon{font-size:20px;color:var(--ink);margin-bottom:6px}
+.telem-val{font-size:20px;font-weight:700;color:#fff}
+.telem-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:3px}
+.telem-note{font-size:10px;color:var(--muted);text-align:center;margin-top:8px}
+
+.status-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(163,230,255,.08);font-size:12px}
+.status-row:last-child{border-bottom:none}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-inline-end:6px}
+.dot-ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot-err{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+
+.voice-panel{display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 0}
+.voice-btn{width:72px;height:72px;border-radius:50%;border:2px solid var(--border);background:rgba(163,230,255,.06);color:var(--ink);font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.voice-btn.recording{background:rgba(255,85,85,.15);border-color:var(--danger);color:var(--danger);animation:rec-pulse 1.2s ease-in-out infinite}
+.voice-transcript{min-height:36px;width:100%;text-align:center;font-size:13px;color:var(--ink-dim);padding:8px;background:rgba(0,0,0,.25);border-radius:var(--rad-sm);border:1px solid var(--border)}
+.voice-hint{font-size:11px;color:var(--muted);text-align:center}
+select.module-select{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--ink);padding:8px;border-radius:var(--rad-sm);font-size:13px;margin-bottom:8px}
+.text-req-row{display:flex;gap:8px}
+.text-req-row input{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--ink);padding:9px 12px;border-radius:var(--rad-sm);font-size:13px}
+
+.btn{background:rgba(163,230,255,.1);border:1px solid var(--border);color:var(--ink);padding:9px 16px;border-radius:var(--rad-sm);cursor:pointer;font-size:12px;font-weight:700;white-space:nowrap}
+.btn:hover{background:rgba(163,230,255,.18)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-ok{background:rgba(46,204,138,.12);border-color:rgba(46,204,138,.3);color:var(--ok)}
+.btn-ok:hover{background:rgba(46,204,138,.22)}
+.btn-danger{background:rgba(255,85,85,.12);border-color:rgba(255,85,85,.3);color:var(--danger)}
+.btn-danger:hover{background:rgba(255,85,85,.22)}
+
+/* ═══════ EMERGENCY ROLLBACK — deliberately alarming, deliberately scoped ═══════ */
+.emergency-box{border:2px solid rgba(255,85,85,.4);border-radius:var(--rad);padding:14px;background:rgba(255,85,85,.04)}
+.emergency-btn{width:100%;background:rgba(255,85,85,.15);border:2px solid var(--danger);color:var(--danger);padding:14px;border-radius:var(--rad-sm);font-size:14px;font-weight:800;cursor:pointer;animation:pulse-danger 2.5s ease-in-out infinite;letter-spacing:1px}
+.emergency-btn:hover{background:rgba(255,85,85,.25)}
+.emergency-scope{font-size:10px;color:var(--muted);margin-top:10px;line-height:1.7}
+.emergency-scope b{color:var(--ink-dim)}
+
+/* ═══════ REVIEW QUEUE ═══════ */
+.queue-empty{text-align:center;color:var(--muted);padding:24px;font-size:12px}
+.queue-item{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:var(--rad-sm);padding:12px;margin-bottom:10px}
+.queue-item.status-applied{border-color:rgba(46,204,138,.35)}
+.queue-item.status-simulation_failed{border-color:rgba(255,85,85,.35)}
+.qi-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px}
+.qi-module{font-size:12px;font-weight:700;color:var(--ink)}
+.qi-badge{font-size:9px;padding:2px 7px;border-radius:10px;font-weight:700;text-transform:uppercase}
+.qi-badge.pending{background:rgba(74,159,255,.12);color:var(--info)}
+.qi-badge.applied{background:rgba(46,204,138,.12);color:var(--ok)}
+.qi-badge.simulation_failed{background:rgba(255,85,85,.12);color:var(--danger)}
+.qi-sim-result{font-size:11px;padding:6px 8px;border-radius:6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.qi-sim-result.ok{background:rgba(46,204,138,.08);color:var(--ok)}
+.qi-sim-result.fail{background:rgba(255,85,85,.08);color:var(--danger)}
+.qi-req{font-size:12px;color:var(--ink-dim);margin-bottom:8px;font-style:italic}
+.code-box{background:#000;border:1px solid var(--border);border-radius:6px;padding:8px;font-family:var(--mono);font-size:11px;color:var(--ink-dim);max-height:140px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;margin-bottom:8px}
+.code-box.editable{background:#050505;border-color:rgba(204,136,255,.35);outline:none;color:#fff}
+.code-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.qi-actions{display:flex;gap:6px;flex-wrap:wrap}
+.btn-approve{background:rgba(46,204,138,.15);border:2px solid var(--ok);color:var(--ok);font-weight:800;letter-spacing:.5px}
+.btn-approve:hover{background:rgba(46,204,138,.25)}
+
+.log-box{background:#000;border:1px solid var(--border);border-radius:var(--rad-sm);padding:10px;height:200px;overflow-y:auto;font-family:var(--mono);font-size:11px}
+.log-line{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;gap:8px}
+.log-time{color:var(--muted);flex-shrink:0}
+.log-type-info{color:var(--info)}
+.log-type-evolution{color:var(--transcendent)}
+.log-type-apply{color:var(--ok)}
+.log-type-rollback{color:var(--danger);font-weight:700}
+.log-type-error{color:var(--danger)}
+.log-type-warn{color:var(--warn)}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:999;padding:20px}
+.modal-overlay.open{display:flex}
+.modal-box{background:var(--panel);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:var(--rad);padding:20px;max-width:400px;width:100%}
+.modal-box h3{margin-bottom:12px;font-size:15px}
+.modal-box input{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--border);color:var(--ink);padding:10px;border-radius:var(--rad-sm);font-size:13px;margin-bottom:10px}
+.modal-box p.note{font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.6}
+
+.toast-wrap{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:var(--panel);border:1px solid var(--border);padding:10px 18px;border-radius:20px;font-size:12px;box-shadow:0 5px 20px rgba(0,0,0,.5);animation:fadeUp .3s ease}
+.toast.ok{border-color:rgba(46,204,138,.4);color:var(--ok)}
+.toast.err{border-color:rgba(255,85,85,.4);color:var(--danger)}
+.toast.warn{border-color:rgba(240,160,48,.4);color:var(--warn)}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <span class="tb-logo">⚡ OMEGA-CORE</span>
+    <span class="tb-badge">v1.1</span>
+    <span id="conn-status" class="conn-status conn-err"><i class="fa-solid fa-circle-nodes"></i> غير متصل</span>
+  </div>
+
+  <div class="content">
+
+    <!-- ═══════ LIVE TELEMETRY (Light & Battery only) ═══════ -->
+    <div class="card">
+      <div class="card-hd"><h3><i class="fa-solid fa-satellite-dish"></i> التلقرافات الحية</h3></div>
+      <div class="telemetry-grid">
+        <div class="telem-item">
+          <div class="telem-icon"><i class="fa-solid fa-sun"></i></div>
+          <div class="telem-val" id="telem-light">—</div>
+          <div class="telem-label">إضاءة (Lux)</div>
+        </div>
+        <div class="telem-item">
+          <div class="telem-icon"><i class="fa-solid fa-battery-three-quarters"></i></div>
+          <div class="telem-val" id="telem-battery">—</div>
+          <div class="telem-label">البطارية (%)</div>
+        </div>
+      </div>
+      <div class="telem-note">تُعرض هذه القراءات فقط، وتُرفق كسياق نصي لطلبات Groq — لا تُشغّل أي كود تلقائياً.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h3><i class="fa-solid fa-gauge-high"></i> حالة المحرك</h3>
+        <button class="btn" id="refresh-status-btn"><i class="fa-solid fa-arrows-rotate"></i></button>
+      </div>
+      <div class="status-row"><span><span class="status-dot dot-ok"></span>Kernel</span><span id="status-kernel">جاهز</span></div>
+      <div class="status-row"><span><span class="status-dot dot-err" id="dot-worker"></span>Background Worker</span><span id="status-worker">متوقف</span></div>
+      <div class="status-row"><span>الوحدات المسجّلة</span><span id="status-modules-count">—</span></div>
+      <div class="status-row"><span>بانتظار المراجعة</span><span id="status-queue-count">0</span></div>
+    </div>
+
+    <!-- ═══════ VOICE & TEXT COMMANDS ═══════ -->
+    <div class="card">
+      <div class="card-hd"><h3><i class="fa-solid fa-microphone-lines"></i> الأوامر الصوتية والتحكم</h3></div>
+      <select class="module-select" id="target-module-select">
+        <option value="Network">وحدة الشبكة (Network)</option>
+        <option value="Analysis">وحدة التحليل (Analysis)</option>
+      </select>
+      <div class="voice-panel">
+        <button class="voice-btn" id="voice-btn"><i class="fa-solid fa-microphone" id="voice-icon"></i></button>
+        <div class="voice-transcript" id="voice-transcript">اضغط الزر وتحدث... مثال: "زد كفاءة وحدة الشبكة"</div>
+        <div class="voice-hint" id="voice-support-hint"></div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="code-label" style="margin-bottom:6px">أو اكتب الطلب نصياً</div>
+        <div class="text-req-row">
+          <input type="text" id="text-req-input" placeholder="مثال: أضف ميزة تحليل الأخبار المالية"/>
+          <button class="btn btn-ok" id="text-req-send"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ REVIEW QUEUE ═══════ -->
+    <div class="card">
+      <div class="card-hd">
+        <h3><i class="fa-solid fa-code-compare"></i> طابور المراجعة (Review Queue)</h3>
+        <span class="tb-badge" id="queue-count-badge">0</span>
+      </div>
+      <div id="queue-container">
+        <div class="queue-empty">لا توجد اقتراحات حالياً.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <h3><i class="fa-solid fa-terminal"></i> سجل العمليات</h3>
+        <button class="btn" id="clear-log-btn"><i class="fa-solid fa-broom"></i></button>
+      </div>
+      <div class="log-box" id="log-box"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><h3><i class="fa-solid fa-key"></i> Groq API Vault</h3></div>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6">
+        المفتاح مشفَّر بـ Android Keystore (AES-256-GCM) على مستوى النظام — لا يُخزَّن أبداً كنص صريح بأي ملف JS أو localStorage.
+      </p>
+      <button class="btn" id="open-key-modal-btn" style="width:100%"><i class="fa-solid fa-lock"></i> إدارة المفتاح</button>
+    </div>
+
+    <!-- ═══════ 🔴 EMERGENCY ROLLBACK ═══════ -->
+    <div class="card emergency-box">
+      <div class="card-hd"><h3 style="color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i> منطقة الطوارئ</h3></div>
+      <button class="emergency-btn" id="emergency-rollback-btn">⏻ EMERGENCY ROLLBACK</button>
+      <div class="emergency-scope">
+        <b>ما الذي يحدث فعلياً عند الضغط:</b> مسح سجل الوحدات بذاكرة الـ WebView وإعادتها لحالة الإقلاع، تفريغ طابور المراجعة والنسخ الاحتياطية المحلية، وإعادة متغيرات Kotlin المحلية لحالتها الابتدائية.<br/><br/>
+        <b>ما الذي لن يُمس أبداً:</b> نظام أندرويد، إعداداته، أي ملف أو صورة أو مستند بجهازك، حاوية Knox. <b>لا يوجد أي Factory Reset بهذا الزر تحت أي ظرف.</b>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="modal-overlay" id="key-modal">
+  <div class="modal-box">
+    <h3><i class="fa-solid fa-key"></i> Groq API Key Vault</h3>
+    <p class="note">يُشفَّر المفتاح فوراً بـ Android Keystore عند الحفظ، ولا يُعرض أو يُخزَّن كنص صريح بجانب JS.</p>
+    <input type="password" id="key-input" placeholder="gsk_..."/>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-ok" id="key-save-btn" style="flex:1">حفظ بالـ Vault</button>
+      <button class="btn btn-danger" id="key-clear-btn">مسح</button>
+      <button class="btn" id="key-cancel-btn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function toast(msg, type = 'info', duration = 3500) {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $('toast-wrap').appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// GROQ API KEY VAULT — يفوّض بالكامل لـ AndroidBridge (Keystore)، لا CryptoJS،
+// لا localStorage للمفتاح. إن لم يوجد AndroidBridge (اختبار بمتصفح عادي)،
+// نُظهر تحذيراً واضحاً بدل التظاهر بأمان غير موجود فعلياً بهذا السياق.
+// ─────────────────────────────────────────────────────────────────────────
+
+function hasNativeBridge() {
+  return !!(window.AndroidBridge && typeof window.AndroidBridge.getGroqApiKey === 'function');
+}
+
+$('open-key-modal-btn').onclick = () => $('key-modal').classList.add('open');
+$('key-cancel-btn').onclick = () => $('key-modal').classList.remove('open');
+
+$('key-save-btn').onclick = () => {
+  const rawKey = $('key-input').value.trim();
+  if (!rawKey) { toast('أدخل المفتاح أولاً.', 'warn'); return; }
+
+  if (!hasNativeBridge()) {
+    toast('⚠️ لا يوجد AndroidBridge بهذا السياق — لا يمكن التشفير بـ Keystore هنا (متصفح اختبار عادي).', 'err', 5000);
+    return;
+  }
+
+  window.AndroidBridge.saveGroqApiKey(rawKey);
+  OmegaKernel.setApiKey(rawKey); // بالذاكرة فقط لهذه الجلسة
+  $('key-input').value = '';
+  $('key-modal').classList.remove('open');
+  toast('✅ تم تشفير المفتاح وحفظه بـ Android Keystore.', 'ok');
+  updateConnStatus();
+};
+
+$('key-clear-btn').onclick = () => {
+  if (hasNativeBridge()) window.AndroidBridge.clearGroqApiKey();
+  OmegaKernel.clearApiKeyFromMemory();
+  toast('🗑️ تم مسح المفتاح من الـ Vault والذاكرة.', 'warn');
+  updateConnStatus();
+};
+
+function updateConnStatus() {
+  const el = $('conn-status');
+  if (OmegaKernel.Config.apiKey) {
+    el.className = 'conn-status conn-ok';
+    el.innerHTML = '<i class="fa-solid fa-circle-check"></i> متصل بـ Groq';
+  } else {
+    el.className = 'conn-status conn-err';
+    el.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> غير متصل — أضف المفتاح';
+  }
+}
+
+// عند الإقلاع: إن وُجد AndroidBridge ومفتاح محفوظ مسبقاً بالـ Vault، نحمّله للذاكرة تلقائياً
+(function tryLoadStoredKey() {
+  if (hasNativeBridge() && window.AndroidBridge.hasGroqApiKey()) {
+    const key = window.AndroidBridge.getGroqApiKey();
+    if (key) OmegaKernel.setApiKey(key);
+  }
+  updateConnStatus();
+})();
+
+// ─────────────────────────────────────────────────────────────────────────
+// VOICE COMMANDS (Web Speech API)
+// ─────────────────────────────────────────────────────────────────────────
+const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null, isRecording = false;
+
+if (!SpeechRecognitionCtor) {
+  $('voice-support-hint').textContent = '⚠️ الأوامر الصوتية غير مدعومة هنا. استخدم الإدخال النصي.';
+  $('voice-btn').disabled = true;
+} else {
+  recognizer = new SpeechRecognitionCtor();
+  recognizer.lang = 'ar-SA';
+  recognizer.continuous = false;
+  recognizer.interimResults = true;
+
+  recognizer.onstart = () => {
+    isRecording = true;
+    $('voice-btn').classList.add('recording');
+    $('voice-icon').className = 'fa-solid fa-stop';
+    $('voice-transcript').textContent = '🎙️ يستمع الآن...';
+  };
+  recognizer.onresult = (event) => {
+    let t = '';
+    for (let i = 0; i < event.results.length; i++) t += event.results[i][0].transcript;
+    $('voice-transcript').textContent = t;
+  };
+  recognizer.onerror = (event) => {
+    OmegaKernel.log('error', `❌ خطأ بالتعرف الصوتي: ${event.error}`);
+    toast(`خطأ صوتي: ${event.error}`, 'err');
+    stopRecordingUI();
+  };
+  recognizer.onend = () => {
+    stopRecordingUI();
+    const finalTranscript = $('voice-transcript').textContent.trim();
+    if (finalTranscript && !finalTranscript.startsWith('🎙️') && !finalTranscript.startsWith('اضغط')) {
+      submitEvolutionRequest(finalTranscript);
+    }
+  };
+  $('voice-btn').onclick = () => {
+    if (isRecording) recognizer.stop();
+    else { try { recognizer.start(); } catch (e) { toast('تعذّر بدء التسجيل.', 'err'); } }
+  };
+}
+function stopRecordingUI() {
+  isRecording = false;
+  $('voice-btn').classList.remove('recording');
+  $('voice-icon').className = 'fa-solid fa-microphone';
+}
+
+$('text-req-send').onclick = () => {
+  const text = $('text-req-input').value.trim();
+  if (!text) return;
+  submitEvolutionRequest(text);
+  $('text-req-input').value = '';
+};
+
+async function submitEvolutionRequest(requestText, moduleOverride) {
+  const moduleName = moduleOverride || $('target-module-select').value;
+
+  if (!OmegaKernel.Config.apiKey) {
+    toast('أضف مفتاح Groq API أولاً.', 'warn');
+    $('key-modal').classList.add('open');
+    return;
+  }
+
+  toast(`🧠 جاري التوليد والمحاكاة للوحدة "${moduleName}"...`, 'info');
+
+  try {
+    const item = await OmegaKernel.proposeEvolution(moduleName, requestText);
+    toast(
+      item.simResult.success
+        ? `✅ اجتاز المحاكاة (${item.simResult.executionMs.toFixed(2)}ms) — راجعه بالأسفل.`
+        : `⚠️ فشلت المحاكاة: ${item.simResult.error}`,
+      item.simResult.success ? 'ok' : 'warn'
+    );
+    renderQueue();
+  } catch (err) {
+    toast(`❌ فشل التوليد: ${err.message}`, 'err');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// REVIEW QUEUE RENDERING
+// ─────────────────────────────────────────────────────────────────────────
+function renderQueue() {
+  const queue = OmegaKernel.getQueue();
+  const container = $('queue-container');
+  $('queue-count-badge').textContent = queue.length;
+  $('status-queue-count').textContent = queue.filter((q) => q.status === 'pending').length;
+
+  if (queue.length === 0) {
+    container.innerHTML = '<div class="queue-empty">لا توجد اقتراحات حالياً.</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  [...queue].reverse().forEach((item) => {
+    const div = document.createElement('div');
+    div.className = `queue-item status-${item.status}`;
+
+    const badgeLabels = { pending: 'جاهز للمراجعة', applied: 'مُطبّق', simulation_failed: 'فشلت المحاكاة' };
+    const sim = item.simResult;
+
+    div.innerHTML = `
+      <div class="qi-hd">
+        <span class="qi-module"><i class="fa-solid fa-cube"></i> ${item.moduleName}</span>
+        <span class="qi-badge ${item.status}">${badgeLabels[item.status] || item.status}</span>
+      </div>
+      <div class="qi-req">"${escapeHtml(item.requestText)}"</div>
+      <div class="qi-sim-result ${sim.success ? 'ok' : 'fail'}">
+        <i class="fa-solid ${sim.success ? 'fa-flask-vial' : 'fa-triangle-exclamation'}"></i>
+        ${sim.success
+          ? `اجتاز المحاكاة — ${sim.executionMs.toFixed(2)}ms تنفيذ (الحد: ${OmegaKernel.SimulationLimits.maxExecutionMs}ms)`
+          : `فشل: ${escapeHtml(sim.error || 'غير معروف')}`}
+      </div>
+      <div>
+        <div class="code-label">الكود المقترح (قابل للتعديل — تُعاد المحاكاة تلقائياً بعد أي تعديل)</div>
+        <div class="code-box editable" contenteditable="${item.status === 'applied' ? 'false' : 'true'}"
+             data-queue-id="${item.id}" spellcheck="false">${escapeHtml(item.proposedCode)}</div>
+      </div>
+      <div class="qi-actions">
+        ${item.status !== 'applied' ? `
+          <button class="btn btn-approve" data-action="apply" data-id="${item.id}" ${!sim.success ? 'disabled' : ''}>
+            <i class="fa-solid fa-check-double"></i> APPROVE &amp; EVOLVE
+          </button>
+          <button class="btn" data-action="resim" data-id="${item.id}"><i class="fa-solid fa-flask"></i> إعادة محاكاة</button>
+          <button class="btn btn-danger" data-action="reject" data-id="${item.id}"><i class="fa-solid fa-xmark"></i> رفض</button>
+        ` : `<span style="font-size:11px;color:var(--ok)"><i class="fa-solid fa-check"></i> طُبّق ${item.appliedAt ? new Date(item.appliedAt).toLocaleTimeString('ar-EG') : ''}</span>`}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  container.querySelectorAll('[data-action]').forEach((btn) => {
+    btn.onclick = () => handleQueueAction(btn.dataset.action, btn.dataset.id);
+  });
+}
+
+function handleQueueAction(action, queueId) {
+  const codeBox = document.querySelector(`.code-box[data-queue-id="${queueId}"]`);
+
+  if (action === 'resim') {
+    const liveCode = codeBox.textContent;
+    const item = OmegaKernel.getQueueItem(queueId);
+    if (liveCode !== item.proposedCode) OmegaKernel.editQueueItem(queueId, liveCode);
+    else OmegaKernel.resimulate(queueId);
+    toast('🔁 أُعيدت المحاكاة.', 'info');
+    renderQueue();
+    return;
+  }
+
+  if (action === 'apply') {
+    const liveCode = codeBox.textContent;
+    const item = OmegaKernel.getQueueItem(queueId);
+    if (liveCode !== item.proposedCode) {
+      OmegaKernel.editQueueItem(queueId, liveCode);
+      toast('الكود عُدِّل — راجع نتيجة المحاكاة الجديدة قبل الموافقة مجدداً.', 'warn');
+      renderQueue();
+      return;
+    }
+    if (!confirm('⚠️ سيتم تنفيذ هذا الكود مباشرة بالوحدة المحددة. هل راجعت الكود بالكامل؟')) return;
+    try {
+      const result = OmegaKernel.applyModule(queueId);
+      toast(`✅ APPROVE & EVOLVE: تم تطبيق "${result.moduleName}" (${result.executionMs.toFixed(2)}ms).`, 'ok');
+      renderQueue();
+      updateDashboard();
+    } catch (e) {
+      toast(`❌ فشل التطبيق: ${e.message}`, 'err');
+      renderQueue();
+    }
+    return;
+  }
+
+  if (action === 'reject') {
+    if (!confirm('هل تريد رفض هذا الاقتراح نهائياً؟')) return;
+    OmegaKernel.rejectEvolution(queueId);
+    toast('🗑️ تم الرفض.', 'warn');
+    renderQueue();
+    return;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// 🔴 EMERGENCY ROLLBACK — double confirmation given its scope and irreversibility
+// ─────────────────────────────────────────────────────────────────────────
+$('emergency-rollback-btn').onclick = () => {
+  const confirmed = confirm(
+    'EMERGENCY ROLLBACK\n\n' +
+    'سيتم: مسح كل الوحدات المطبَّقة وإعادتها لحالة الإقلاع، وتفريغ طابور المراجعة والنسخ الاحتياطية.\n\n' +
+    'لن يُمس: نظام أندرويد، ملفاتك، صورك، أو حاوية Knox. لا يوجد Factory Reset.\n\n' +
+    'هذا الإجراء لا يمكن التراجع عنه. هل تريد المتابعة؟'
+  );
+  if (!confirmed) return;
+
+  const result = OmegaKernel.emergencyRollback();
+  toast(`🚨 اكتمل EMERGENCY ROLLBACK — الوحدات المُعاد ضبطها: ${result.modulesReset.join(', ')}`, 'warn', 6000);
+  renderQueue();
+  updateDashboard();
+};
+
+// ─────────────────────────────────────────────────────────────────────────
+// LOG RENDERING
+// ─────────────────────────────────────────────────────────────────────────
+function renderLogEntry(entry) {
+  const box = $('log-box');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const time = new Date(entry.timestamp).toLocaleTimeString('ar-EG');
+  line.innerHTML = `<span class="log-time">[${time}]</span><span class="log-type-${entry.type}">${escapeHtml(entry.message)}</span>`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+function renderFullLog() { $('log-box').innerHTML = ''; OmegaKernel.getLog().forEach(renderLogEntry); }
+$('clear-log-btn').onclick = () => { $('log-box').innerHTML = ''; toast('تم مسح العرض (السجل الداخلي محفوظ).', 'info'); };
+
+// ─────────────────────────────────────────────────────────────────────────
+// DASHBOARD & TELEMETRY UPDATES
+// ─────────────────────────────────────────────────────────────────────────
+function updateDashboard() {
+  $('status-modules-count').textContent = OmegaKernel.listModules().length;
+  $('status-queue-count').textContent = OmegaKernel.getQueue().filter((q) => q.status === 'pending').length;
+}
+
+function updateTelemetryDisplay(telemetry) {
+  $('telem-light').textContent = telemetry.light !== null && telemetry.light !== undefined ? Math.round(telemetry.light) : '—';
+  $('telem-battery').textContent = telemetry.battery !== null && telemetry.battery !== undefined ? telemetry.battery : '—';
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// KERNEL EVENT LISTENERS
+// ─────────────────────────────────────────────────────────────────────────
+window.addEventListener('omega:log', (e) => renderLogEntry(e.detail));
+window.addEventListener('omega:telemetry', (e) => updateTelemetryDisplay(e.detail));
+
+window.addEventListener('omega:evolution-ready', (e) => {
+  renderQueue();
+  updateDashboard();
+  if (window.AndroidBridge && typeof window.AndroidBridge.showEvolutionNotification === 'function') {
+    window.AndroidBridge.showEvolutionNotification(e.detail.moduleName, e.detail.requestText);
+  }
+});
+
+window.addEventListener('omega:emergency-rollback-complete', () => {
+  renderQueue();
+  updateDashboard();
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// BACKGROUND WORKER BRIDGE — real Web Worker, messages routed to OmegaKernel
+// ─────────────────────────────────────────────────────────────────────────
+let bgWorker = null;
+let useWorkerFallback = false;
+
+function initBackgroundWorker() {
+  // تفعيل الخدمة الخلفية لأندرويد عند بدء تشغيل الواجهة إن وجد الجسر
+  if (hasNativeBridge()) {
+    try {
+      window.AndroidBridge.startBackgroundService();
+      OmegaKernel.log('info', '🟢 تم إرسال طلب تفعيل الخدمة الخلفية لأندرويد (Foreground Service) تلقائياً.');
+    } catch (err) {
+      OmegaKernel.log('warn', `⚠️ تعذّر بدء الخدمة الخلفية عبر الجسر: ${err}`);
+    }
+  }
+
+  try {
+    bgWorker = new Worker('BackgroundWorker.js');
+    
+    bgWorker.onmessage = (e) => {
+      const msg = e.data;
+      if (!msg || !msg.channel) return;
+
+      if (msg.channel === 'omega-worker-log') {
+        OmegaKernel.log(msg.type, msg.message, msg.data);
+      }
+      if (msg.channel === 'omega-worker-status') {
+        $('dot-worker').className = `status-dot ${msg.active ? 'dot-ok' : 'dot-err'}`;
+        $('status-worker').textContent = msg.active ? 'نشط' : 'متوقف';
+      }
+      if (msg.channel === 'omega-worker-evolution-request') {
+        submitEvolutionRequest(msg.requestText, msg.moduleName);
+      }
+    };
+
+    bgWorker.postMessage({ command: 'start' });
+  } catch (e) {
+    OmegaKernel.log('warn', `⚠️ تعذّر تشغيل BackgroundWorker كـ Web Worker مستقل (بسبب قيود المتصفح أو CORS). تم التبديل التلقائي للتشغيل المباشر الآمن.`);
+    useWorkerFallback = true;
+    
+    $('dot-worker').className = 'status-dot dot-ok';
+    $('status-worker').textContent = 'نشط (مباشر)';
+
+    // الاستماع للأحداث المرسلة من النسخة المباشرة بـ BackgroundWorker.js
+    window.addEventListener('omega:worker-message', (evt) => {
+      const msg = evt.detail;
+      if (!msg || !msg.channel) return;
+
+      if (msg.channel === 'omega-worker-log') {
+        OmegaKernel.log(msg.type, msg.message, msg.data);
+      }
+      if (msg.channel === 'omega-worker-status') {
+        $('dot-worker').className = `status-dot ${msg.active ? 'dot-ok' : 'dot-err'}`;
+        $('status-worker').textContent = msg.active ? 'نشط (مباشر)' : 'متوقف';
+      }
+      if (msg.channel === 'omega-worker-evolution-request') {
+        submitEvolutionRequest(msg.requestText, msg.moduleName);
+      }
+    });
+
+    // تشغيل نبضة فوري في الخلفية
+    try {
+      const originalWorker = typeof OmegaBackgroundWorker !== 'undefined' ? OmegaBackgroundWorker : null;
+      if (originalWorker && typeof originalWorker.onNativeTick === 'function') {
+        originalWorker.onNativeTick();
+      }
+    } catch (err) {
+      OmegaKernel.log('error', `⚠️ خطأ أثناء تفعيل الدورة الأولى للـ Worker المباشر: ${err}`);
+    }
+  }
+}
+
+const _originalBackgroundWorker = typeof OmegaBackgroundWorker !== 'undefined' ? OmegaBackgroundWorker : null;
+
+/** تُنادى من EngineForegroundService.kt عبر evaluateJavascript مباشرة بالخيط الرئيسي. */
+window.OmegaBackgroundWorker = {
+  onNativeTick() {
+    if (bgWorker) {
+      bgWorker.postMessage({ command: 'tick' });
+    } else if (useWorkerFallback && _originalBackgroundWorker && typeof _originalBackgroundWorker.onNativeTick === 'function') {
+      _originalBackgroundWorker.onNativeTick();
+    }
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────
+$('refresh-status-btn').onclick = () => { updateDashboard(); toast('تم التحديث.', 'info'); };
+
+(function initInterface() {
+  const status = OmegaKernel.init();
+  renderFullLog();
+  renderQueue();
+  updateDashboard();
+  initBackgroundWorker();
+  console.log('✅ Omega-Core Interface جاهزة', status);
+})();
+</script>
+</body>
+</html>
