@@ -21,45 +21,19 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      # هذا المشروع (المولَّد من AI Studio) يستخدم Secrets Gradle Plugin الذي
-      # يقرأ .env وقت البناء. بدون هذا الملف، Gradle نفسه يفشل قبل ما يوصل
-      # لأي خطوة بناء فعلية. نستخدم .env.example كقالب لإنشاء .env مؤقت
-      # بمفتاح placeholder — كافٍ لنجاح البناء، لكن ميزات Gemini الفعلية
-      # لن تعمل إلى أن تضعي مفتاح Gemini حقيقي (راجع الملاحظة أسفل الملف).
+      # Use a .env file so the Secrets Gradle Plugin doesn't fail the build early.
       - name: Create .env file from template
         run: cp .env.example .env
 
-      # السبب الجذري لفشل exit code 127 السابق: gradlew (والملف الثنائي
-      # gradle-wrapper.jar المرافق له) غير موجود بالمستودع أصلاً. بدل
-      # افتراض وجوده، نولّده هنا مباشرة.
+      # Generate a Gradle wrapper that matches the Android Gradle Plugin requirement (Gradle >= 9.3.1).
       - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 8.4
+        run: gradle wrapper --gradle-version 9.3.1 --distribution-type all
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x ./gradlew
-
- 
-      - name: Grant execute permission for gradlew
-        run: chmod +x ./gradlew
-
-      
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: omega-core-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
-      - name: Grant execute permission for gradlew
-        run: chmod +x ./gradlew
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
