@@ -1,28 +1,49 @@
+name: Build Omega-Core APK
+
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "temurin"
-      - name: Setup Android SDK
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-      - name: Create .env file
-        run: echo "GEMINI_API_KEY=placeholder_key" > .env
-      - name: Remove debug signing config
-        run: sed -i '/signingConfig = signingConfigs.getByName("debugConfig")/d' app/build.gradle.kts
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Upload APK
+
+      # هذا المشروع (المولَّد من AI Studio) يستخدم Secrets Gradle Plugin الذي
+      # يقرأ .env وقت البناء. بدون هذا الملف، Gradle نفسه يفشل قبل ما يوصل
+      # لأي خطوة بناء فعلية. نستخدم .env.example كقالب لإنشاء .env مؤقت
+      # بمفتاح placeholder — كافٍ لنجاح البناء، لكن ميزات Gemini الفعلية
+      # لن تعمل إلى أن تضعي مفتاح Gemini حقيقي (راجع الملاحظة أسفل الملف).
+      - name: Create .env file from template
+        run: cp .env.example .env
+
+      # السبب الجذري لفشل exit code 127 السابق: gradlew (والملف الثنائي
+      # gradle-wrapper.jar المرافق له) غير موجود بالمستودع أصلاً. بدل
+      # افتراض وجوده، نولّده هنا مباشرة.
+      - name: Generate Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
+          name: omega-core-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
